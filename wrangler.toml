@@ -1,0 +1,9 @@
+name = "new-year-greetings-2027"
+compatibility_date = "2026-12-30"
+pages_build_output_dir = "."
+
+[[d1_databases]]
+binding = "DB"
+database_name = "new-year-gifts"
+database_id = "ВСТАВЬТЕ_DATABASE_ID"
+migrations_dir = "migrations"

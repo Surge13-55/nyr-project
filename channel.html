@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>С Новым 2027 годом!</title>
+<meta name="claude:search" content="Минутная анимированная новогодняя открытка на 2027 год. Линии света складываются в ёлку, цифры 2027 и цветок, крупные фразы сменяют друг друга, в конце кнопки и общее фото.">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@200;600&display=swap" rel="stylesheet">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { height:100vh; height:100dvh; overflow:hidden; background:#000; color:#f1ece2; font-family:Unbounded,system-ui,sans-serif; }
+  canvas { position:fixed; inset:0; touch-action:none; }
+  #bar { position:fixed; top:env(safe-area-inset-top,0px); left:0; height:2px; background:#c9a96e; }
+  #words { position:fixed; left:0; right:0; top:70%; padding:0 14px; text-align:center; font-weight:600; font-size:clamp(24px,7vw,64px); line-height:1.2; pointer-events:none; }
+  #words .w { display:inline-block; white-space:nowrap; margin:0 .25em; }
+  #words i { display:inline-block; font-style:normal; opacity:0; animation:in .9s cubic-bezier(.16,1,.3,1) forwards; }
+  #words.out { opacity:0; filter:blur(12px); transform:scale(1.08); transition:.5s; }
+  @keyframes in { from { opacity:0; transform:translateY(.8em) rotate(8deg); filter:blur(10px); } to { opacity:1; transform:none; filter:blur(0); } }
+  #code { position:fixed; left:50%; bottom:calc(14px + env(safe-area-inset-bottom,0px)); transform:translateX(-50%); width:min(92vw,480px); height:110px; padding:14px; border:1px solid #26262b; background:#060607; font:13px/20px ui-monospace,Consolas,monospace; color:#8d8f96; white-space:pre; overflow:hidden; transition:1s; }
+  #code.gone { opacity:0; transform:translate(-50%,180px); }
+  .row { position:fixed; left:0; right:0; bottom:calc(24px + env(safe-area-inset-bottom,0px)); display:flex; gap:12px; justify-content:center; padding:0 16px; }
+  .btn { flex:1; max-width:200px; padding:16px 8px; font:600 12px Unbounded,system-ui,sans-serif; text-align:center; text-decoration:none; cursor:pointer; background:#000; color:#f1ece2; border:1px solid #55555c; border-radius:2px; }
+  .btn.main { background:#f1ece2; color:#000; border-color:#f1ece2; }
+  .btn:focus-visible, #back:focus-visible { outline:2px solid #c9a96e; outline-offset:3px; }
+  #photo { position:fixed; inset:0; background:#000; display:flex; align-items:center; justify-content:center; padding:72px 16px 24px; text-align:center; }
+  #photo img { max-width:100%; max-height:100%; }
+  #back { position:absolute; top:calc(16px + env(safe-area-inset-top,0px)); left:16px; width:44px; height:44px; font-size:22px; background:#000; color:#eee; border:1px solid #55555c; border-radius:50%; cursor:pointer; }
+  [hidden] { display:none !important; }
+  #vig { position:fixed; inset:0; pointer-events:none; background:radial-gradient(ellipse at 50% 39%, transparent 40%, rgba(0,0,0,.75)); }
+
+  #words { text-shadow:0 0 24px #000, 0 0 8px #000; }
+  #grandpa { position:fixed; z-index:2; left:calc(50% + min(16vw, 190px)); top:13%; height:53vh; max-width:32vw; object-fit:contain; opacity:0; transform:translateY(24px) scale(.97); pointer-events:none; transition:opacity .55s ease, transform .7s cubic-bezier(.16,1,.3,1); filter:drop-shadow(0 0 18px rgba(201,169,110,.25)); }
+  #grandpa.visible { opacity:1; transform:translateY(0) scale(1); }
+  @media (max-width:700px) {
+    #grandpa { left:53%; top:20%; height:37vh; max-width:45vw; }
+    #words { top:70%; }
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<img id="grandpa" src="imagesny/grandfather.png" alt="" aria-hidden="true">
+<div id="vig"></div>
+<div id="bar"></div>
+<div id="words"></div>
+<div id="code"></div>
+<div class="row" id="end1" hidden><button class="btn" id="again">Ещё раз</button><button class="btn main" id="show">Gift 🎁</button></div>
+<div class="row" id="end2" hidden><button class="btn" id="again2">Смотреть ещё</button><a class="btn main" id="thanks" target="_blank" rel="noopener">Спасибо</a></div>
+<div id="photo" hidden><button id="back" aria-label="Назад">←</button><img id="pic" alt="Наше общее фото"><p id="nophoto" hidden>Здесь будет ваше фото: положите photo.jpg рядом с файлом</p></div>
+<script>
+// ===== НАСТРОЙКИ =====
+// Имя адресата: впишите вместо '' в конце следующей строки
+const NAME = new URLSearchParams(location.search).get('name') || 'Ребятки';
+const PHOTO = 'photo.jpg';
+const REPLY = '';   // например 'https://t.me/ваш_ник'
+const TOTAL = 60;
+// ТЕКСТ ПОЗДРАВЛЕНИЯ: [секунда, фраза], меняйте для каждого человека
+const LINES = [
+  [1, NAME ? NAME + ', its for u' : 'это тебе'], [6, 'Внимательно'],
+  [11, 'Во-первых – год был тяжёлый'], [16, 'было всякое...'],
+  [21, 'Смех'], [24, 'Машинки'], [27, 'Путешествия'], [30, 'Футбольчик'],
+  [33, 'Во-вторых'],
+  [37, '6 июля до слёз'], [45, '...вот и все итоги...'],
+  [51, 'NYr everyone'], [56, 'Happy Happy']
+];
+// =====================
+const $ = id => document.getElementById(id);
+const cv = $('c'), R = Math.random, TAU = Math.PI * 2;
+const N = Math.min(innerWidth, innerHeight) < 700 ? 24000 : 40000;
+// [секунда, фигура]: 0 галактика, 1 ёлка, 2 звёзды, 3 цифры, 4 цветок, 5 салют, 6 кольцо
+const SCENES = [[0,0],[10,1],[20,2],[30,3],[38,4],[50,5],[56,6]];
+
+const VS = `
+precision highp float;
+attribute vec4 a, b, r;
+uniform float mA, mB, T, age, px, glow, bloom;
+uniform vec2 sc;
+uniform vec3 tap;
+varying vec4 col;
+vec3 rotY(vec3 p, float v){ float c=cos(v), s=sin(v); return vec3(p.x*c+p.z*s, p.y, p.z*c-p.x*s); }
+vec3 rotX(vec3 p, float v){ float c=cos(v), s=sin(v); return vec3(p.x, p.y*c+p.z*s, p.z*c-p.y*s); }
+vec3 pal(float i){
+  if(i<0.5) return vec3(.95,.91,.84);
+  if(i<1.5) return vec3(.86,.65,.34);
+  if(i<2.5) return vec3(.80,.14,.32);
+  return vec3(.34,.48,.80);
+}
+vec3 place(float m, vec4 buf, out vec4 c){
+  vec3 p = buf.xyz;
+  c = vec4(pal(buf.w), 1.0);
+  if(m<0.5) return rotX(rotY(p, T*.25), .95);
+  if(m<1.5) return rotY(p, T*.6);
+  if(m<2.5){
+    float f = fract(r.z + T*.3), an = r.x*6.2832, rad = .12 + r.y*.9;
+    c = vec4(pal(floor(r.w*4.0)), smoothstep(0.0, .5, f));
+    return vec3(cos(an)*rad, sin(an)*rad, f*f*17.0 - 14.0);
+  }
+  if(m<3.5) return rotY(p, sin(T*.7)*.5);
+  if(m<4.5){
+    float q = length(p.xz);
+    p.xz *= mix(.25, 1.0, bloom);
+    p.y -= q*(1.0-bloom)*.8;
+    return rotX(rotY(p, T*.3), .85);
+  }
+  if(m<5.5){
+    float g = floor(r.w*6.0), f = fract(T*.45 + g*.37);
+    float an = r.x*6.2832, z = r.y*2.0-1.0, q = sqrt(1.0-z*z);
+    float rad = (1.0 - pow(1.0-f, 3.0))*(.45 + .08*r.z);
+    vec3 o = vec3(sin(g*2.4)*.62, cos(g*4.1)*.8 - .1, 0.0);
+    c = vec4(pal(mod(g, 3.0)), (1.0-f)*(1.0-f)*2.2);
+    return o + vec3(q*cos(an), q*sin(an), z)*rad + vec3(0.0, f*f*.35, 0.0);
+  }
+  return rotY(p, sin(T*.5)*.4);
+}
+void main(){
+  vec4 ca, cb;
+  vec3 A = place(mA, a, ca), B = place(mB, b, cb);
+  float k = smoothstep(0.0, 1.0, clamp(age/1.6 - r.z*.8, 0.0, 1.0));
+  vec3 p = mix(A, B, k);
+  p += sin(p.yzx*4.0 + r.xyz*6.28) * sin(k*3.14159)*.55;
+  p += sin(vec3(T*.9, T*.7, T*1.1) + r.xyz*40.0)*.008;
+  vec4 c = mix(ca, cb, k);
+  float per = 3.5/max(3.5-p.z, .4);
+  vec2 q = vec2(p.x*sc.x, -p.y*sc.y)*per + vec2(0.0, .22);
+  vec2 d = (q - tap.xy)/sc;
+  float len = length(d) + .001, x = (len - tap.z*3.0)*4.0;
+  q += d/len * exp(-x*x) * exp(-tap.z*1.6) * .3 * sc;
+  float base = px*(2.0 + r.y*2.2)*per;
+  float blur = min(abs(p.z), 1.6)*px*2.0;
+  float tw = .75 + .25*sin(T*3.0 + r.x*90.0);
+  gl_PointSize = min((base + blur + step(.993, r.x)*px*6.0)*(1.0 + glow*6.0), 63.0);
+  col = vec4(c.rgb, c.a*tw*.6*base/(base + blur*1.4)*mix(1.0, .05, glow));
+  gl_Position = vec4(q, 0.0, 1.0);
+}`;
+const FS = `
+precision mediump float;
+varying vec4 col;
+void main(){
+  float s = max(0.0, 1.0 - length(gl_PointCoord - .5)*2.0);
+  gl_FragColor = vec4(col.rgb, col.a*s*s*1.7);
+}`;
+
+const gl = cv.getContext('webgl', { alpha: false, antialias: false });
+const prog = gl.createProgram();
+for (const [type, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) {
+  const sh = gl.createShader(type);
+  gl.shaderSource(sh, src); gl.compileShader(sh);
+  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) $('words').textContent = gl.getShaderInfoLog(sh);
+  gl.attachShader(prog, sh);
+}
+gl.linkProgram(prog); gl.useProgram(prog);
+gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+gl.clearColor(0, 0, 0, 1);
+const U = {};
+for (const n of ['mA','mB','T','age','px','glow','bloom','sc','tap']) U[n] = gl.getUniformLocation(prog, n);
+const loc = ['a','b','r'].map(n => { const l = gl.getAttribLocation(prog, n); gl.enableVertexAttribArray(l); return l; });
+
+function buffer(fn) {
+  const d = new Float32Array(N * 4);
+  for (let i = 0; i < N; i++) d.set(fn(i), i * 4);
+  const b = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW);
+  return b;
+}
+const jit = v => (R() + R() + R() - 1.5) * v;
+
+// точки для цифр 2027
+const t2 = document.createElement('canvas'); t2.width = 300; t2.height = 120;
+const g = t2.getContext('2d', { willReadFrequently: true });
+g.font = '900 110px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+g.fillText('2027', 150, 64, 290);
+const data = g.getImageData(0, 0, 300, 120).data, digits = [];
+for (let i = 3; i < data.length; i += 4) if (data[i] > 128) digits.push([(i >> 2) % 300, (i >> 2) / 300 | 0]);
+
+const seeds = buffer(() => [R(), R(), R(), R()]);
+const B = [];
+B[0] = buffer(() => { // галактика
+  const r = Math.pow(R(), .8) * 1.35, a = r * 3.4 + (R() * 3 | 0) * TAU / 3 + jit(.7);
+  return [Math.cos(a) * r, jit(.09), Math.sin(a) * r, r < .35 ? 1 : R() < .5 ? 3 : 0];
+});
+B[1] = buffer(() => { // ёлка
+  const q = R(), arm = R() * 3 | 0;
+  if (q < .03) { const a = R() * TAU, r = .14 * R() * (.4 + .6 * Math.pow(Math.abs(Math.cos(a * 2.5)), 3)); return [Math.sin(a) * r, -1.04 - Math.cos(a) * r, jit(.02), 1]; }
+  if (q < .13) { const a = R() * TAU, r = .55 + (R() * 3 | 0) * .2 + jit(.02); return [Math.cos(a) * r, .95, Math.sin(a) * r, 3]; }
+  const k = Math.pow(R(), .7), loose = q < .3;
+  const a = loose ? R() * TAU : k * 24 + arm * TAU / 3 + jit(.12);
+  const r = k * .78 * (loose ? R() : 1) + jit(.02);
+  return [Math.cos(a) * r, -.9 + k * 1.75 + jit(.03), Math.sin(a) * r, loose ? 3 : arm];
+});
+B[3] = buffer(() => { // 2027
+  const [x, y] = digits[R() * digits.length | 0];
+  return [(x - 150 + jit(1)) / 128, (y - 60 + jit(1)) / 128, jit(.14), x + jit(60) < 150 ? 1 : 0];
+});
+B[4] = buffer(() => { // цветок
+  if (R() < .04) return [jit(.12), -.05 + jit(.1), jit(.12), 1];
+  const L = Math.sqrt(R()) * 6 | 0, n = 3 + (L >> 1), len = .34 + L * .16;
+  let u = Math.sqrt(R()), v = R() * 2 - 1;
+  const edge = R() < .3;
+  if (edge) { if (R() < .75) v = Math.sign(v); else u = 1; }
+  const phi = (R() * n | 0) * TAU / n + L * 1.9, ang = .1 + L * .23 + .55 * u * u;
+  const r = Math.sin(ang) * u * len, h = Math.cos(ang) * u * len + .16 * v * v * u * len;
+  const w = v * len * .6 * Math.sin(Math.PI * (u * .78 + .08));
+  const c = Math.cos(phi), s = Math.sin(phi);
+  return [c * r - s * w, .25 - h, s * r + c * w, edge ? (L < 2 ? 1 : 0) : 2];
+});
+B[6] = buffer(() => { // кольцо
+  const a = R() * TAU, wide = R() < .2, r = 1.12 + jit(wide ? .5 : .05);
+  return [Math.cos(a) * r, Math.sin(a) * r, jit(.12), wide ? 3 : R() < .6 ? 1 : 0];
+});
+
+let tap = [0, 0, -99], start = performance.now(), line = -1;
+
+function resize() {
+  const d = Math.min(devicePixelRatio || 1, 2), W = innerWidth, H = innerHeight;
+  cv.width = W * d; cv.height = H * d;
+  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  gl.viewport(0, 0, cv.width, cv.height);
+  const S = Math.min(W * .43, H * .28);
+  gl.uniform2f(U.sc, 2 * S / W, 2 * S / H);
+  gl.uniform1f(U.px, d * Math.max(.8, Math.min(W, H) / 750));
+}
+
+function say(text) {
+  const el = $('words');
+  let n = 0;
+  el.className = ''; el.innerHTML = '';
+  for (const word of text.split(' ')) {
+    const w = document.createElement('span'); w.className = 'w';
+    for (const ch of word) {
+      const i = document.createElement('i');
+      i.textContent = ch; i.style.animationDelay = n++ * .05 + 's';
+      w.append(i);
+    }
+    el.append(w, ' ');
+  }
+}
+
+const SOURCE = "const year = 2027;\nconst wishes = ['здоровье', 'удача', 'любовь'];\nfor (const wish of wishes) send(wish);\nyou.smile();";
+
+function frame(now) {
+  const t = Math.max(0, (now - start) / 1000), s = Math.min(TOTAL, t);
+  let i = 0;
+  while (i + 1 < SCENES.length && t >= SCENES[i + 1][0]) i++;
+  const [at, mode] = SCENES[i], prev = i ? SCENES[i - 1][1] : 2;
+
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  [B[prev] || B[0], B[mode] || B[0], seeds].forEach((b, n) => {
+    gl.bindBuffer(gl.ARRAY_BUFFER, b);
+    gl.vertexAttribPointer(loc[n], 4, gl.FLOAT, false, 0, 0);
+  });
+  gl.uniform1f(U.mA, prev); gl.uniform1f(U.mB, mode);
+  gl.uniform1f(U.T, t); gl.uniform1f(U.age, t - at);
+  gl.uniform1f(U.bloom, Math.min(1, Math.max(0, (t - 39) / 7)));
+  gl.uniform3f(U.tap, tap[0], tap[1], (now - tap[2]) / 1000);
+  gl.uniform1f(U.glow, 1); gl.drawArrays(gl.POINTS, 0, N / 10);  // свечение
+  gl.uniform1f(U.glow, 0); gl.drawArrays(gl.POINTS, 0, N);
+
+  let cur = -1;
+  LINES.forEach(([from], n) => { if (s >= from) cur = n; });
+  if (cur !== line) { line = cur; if (cur < 0) $('words').innerHTML = ''; else say(LINES[cur][1]); }
+  if (LINES[cur + 1] && LINES[cur + 1][0] - s < .45) $('words').classList.add('out');
+  $('code').textContent = SOURCE.slice(0, s * 16);
+  $('code').classList.toggle('gone', s > 10);
+  $('grandpa').classList.toggle('visible', s >= 11 && s < 16);
+  $('bar').style.width = s / TOTAL * 100 + '%';
+  if (s >= TOTAL && $('end2').hidden && $('photo').hidden) $('end1').hidden = false;
+  requestAnimationFrame(frame);
+}
+
+function replay() {
+  $('end1').hidden = $('end2').hidden = true;
+  start = performance.now(); line = -1;
+}
+$('again').onclick = $('again2').onclick = replay;
+$('show').onclick = () => { $('photo').hidden = false; $('end1').hidden = true; };
+$('back').onclick = () => { $('end2').hidden = false; $('photo').hidden = true; };
+$('pic').onerror = () => { $('pic').hidden = true; $('nophoto').hidden = false; };
+$('pic').src = PHOTO;
+if (REPLY) $('thanks').href = REPLY;
+else $('thanks').onclick = () => { window.close(); $('thanks').textContent = 'Можно закрыть'; };
+addEventListener('pointerdown', e => {
+  tap = [e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2, performance.now()];
+});
+addEventListener('resize', resize);
+resize();
+requestAnimationFrame(frame);
+</script>
+<script>
+// Космос на заднем фоне
+(() => {
+  const sky = document.createElement('div');
+  sky.style.cssText = 'position:fixed;inset:0;pointer-events:none;overflow:hidden;background:radial-gradient(circle at 18% 22%,rgba(70,60,160,.22),transparent 48%),radial-gradient(circle at 82% 68%,rgba(140,40,100,.18),transparent 48%)';
+  const add = css => { const e = document.createElement('i'); e.style.cssText = 'position:absolute;' + css; sky.append(e); return e; };
+  for (let i = 0; i < 220; i++) { // количество звёзд
+    const d = Math.random() < .93 ? Math.random() * 1.4 + .5 : 2.8;
+    add(`left:${Math.random() * 100}%;top:${Math.random() * 100}%;width:${d}px;height:${d}px;border-radius:50%;background:#fff`)
+      .animate([{ opacity: .1 }, { opacity: .8 }], { duration: 1500 + Math.random() * 3000, delay: -Math.random() * 4000, iterations: Infinity, direction: 'alternate' });
+  }
+  setInterval(() => { // падающая звезда
+    const s = add(`left:${20 + Math.random() * 75}%;top:${Math.random() * 40}%;width:110px;height:1px;background:linear-gradient(90deg,#fff,transparent)`);
+    s.animate([{ transform: 'rotate(-35deg) translateX(0)', opacity: 0 }, { opacity: .9, offset: .2 }, { transform: 'rotate(-35deg) translateX(-260px)', opacity: 0 }], 1100).onfinish = () => s.remove();
+  }, 3500);
+  (document.getElementById('vig') || document.getElementById('c')).after(sky);
+})();
+</script>
+<script>
+// ===== ПРИЁМ ЗАЯВОК НА ПОДАРОК =====
+// Заявки сохраняются на сервере; список доступен только владельцу через /admin.html.
+(() => {
+  const box = document.createElement('div');
+  box.hidden = true;
+  box.style.cssText = 'position:fixed;inset:0;z-index:20;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center';
+  const wide = 'flex:none;width:100%;max-width:280px';
+  box.innerHTML = `
+    <p>Напишите имя или @username,<br>и я пришлю вам мишку</p>
+    <input placeholder="имя или @username" maxlength="60" autocomplete="off" style="${wide};padding:14px;font-size:16px;text-align:center;background:#111;color:#fff;border:1px solid #555">
+    <small style="opacity:.6">Ваше имя увидит только автор канала.</small>
+    <input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-10000px;opacity:0">
+    <button class="btn main" style="${wide}">Отправить</button>
+    <button class="btn" style="${wide}">Назад</button>
+    <p></p>`;
+  document.body.append(box);
+  const input = box.querySelector('input:not([name])');
+  const trap = box.querySelector('[name="website"]');
+  const [send, back] = box.querySelectorAll('button');
+  const status = box.lastElementChild;
+  document.getElementById('show').onclick = () => box.hidden = false;
+  back.onclick = () => box.hidden = true;
+
+  send.onclick = async () => {
+    const name = input.value.trim();
+    if (name.length < 2) { status.textContent = 'Напишите имя или username'; return; }
+    if (trap.value) return;
+    send.disabled = true;
+    status.textContent = 'Отправляю…';
+    try {
+      const res = await fetch('/api/gifts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name })
+      });
+      if (!res.ok) throw new Error('Request failed');
+      status.textContent = 'Готово! Ждите мишку';
+      setTimeout(() => {
+        box.hidden = true;
+        document.getElementById('end1').hidden = true;
+        document.getElementById('end2').hidden = false;
+      }, 1500);
+    } catch {
+      status.textContent = 'Не получилось отправить. Попробуйте позже';
+      send.disabled = false;
+    }
+  };
+})();</script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Заявки Gift</title><style>
+*{box-sizing:border-box}body{margin:0;padding:24px;background:#08090d;color:#eee;font:16px system-ui;max-width:760px;margin:auto}
+h1{font-size:24px}input,button{padding:13px;border:1px solid #555;background:#15171e;color:#fff;border-radius:8px;font:inherit}
+input{width:min(100%,360px)}button{cursor:pointer}li{padding:13px 0;border-bottom:1px solid #333;overflow-wrap:anywhere}
+small{color:#999}#status{color:#d8b979}
+</style></head><body>
+<h1>Заявки на Gift 🎁</h1>
+<p>Эта страница предназначена только владельцу канала.</p>
+<p><input id="pass" type="password" placeholder="Пароль администратора" autocomplete="current-password"> <button id="load">Показать заявки</button></p>
+<p id="status"></p><ol id="items"></ol>
+<script>
+const pass=document.getElementById('pass'), status=document.getElementById('status'), items=document.getElementById('items');
+document.getElementById('load').onclick=async()=>{
+ status.textContent='Загружаю…'; items.replaceChildren();
+ try{
+  const r=await fetch('/api/gifts',{headers:{Authorization:'Bearer '+pass.value},cache:'no-store'});
+  if(r.status===401) throw new Error('Неверный пароль');
+  if(!r.ok) throw new Error('Ошибка сервера');
+  const data=await r.json();
+  if(!data.gifts.length){status.textContent='Пока заявок нет.';return;}
+  status.textContent='Всего заявок: '+data.gifts.length;
+  for(const g of data.gifts){const li=document.createElement('li');li.textContent=g.name+' — '+new Date(g.created_at).toLocaleString('ru-RU');items.append(li);}
+ }catch(e){status.textContent=e.message;}
+};
+</script></body></html>
