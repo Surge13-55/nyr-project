@@ -1,9 +1,10 @@
+// Канал
 <!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>С Новым 2027 годом!</title>
+<title>С Новым 2027 годом, подписочники!!!</title>
 <meta name="claude:search" content="Минутная анимированная новогодняя открытка на 2027 год. Линии света складываются в ёлку, цифры 2027 и цветок, крупные фразы сменяют друг друга, в конце кнопки и общее фото.">
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@200;600&display=swap" rel="stylesheet">
 <style>
@@ -11,11 +12,16 @@
   body { height:100vh; height:100dvh; overflow:hidden; background:#000; color:#f1ece2; font-family:Unbounded,system-ui,sans-serif; }
   canvas { position:fixed; inset:0; touch-action:none; }
   #bar { position:fixed; top:env(safe-area-inset-top,0px); left:0; height:2px; background:#c9a96e; }
-  #words { position:fixed; left:0; right:0; top:70%; padding:0 14px; text-align:center; font-weight:600; font-size:clamp(24px,7vw,64px); line-height:1.2; pointer-events:none; }
+  #words { position:fixed; left:0; right:0; top:70%; padding:0 14px; text-align:center; font-family:Unbounded,system-ui,sans-serif; font-weight:200; font-size:clamp(24px,7vw,64px); line-height:1.15; letter-spacing:.02em; pointer-events:none; }
   #words .w { display:inline-block; white-space:nowrap; margin:0 .25em; }
-  #words i { display:inline-block; font-style:normal; opacity:0; animation:in .9s cubic-bezier(.16,1,.3,1) forwards; }
+  #words i { display:inline-block; font-style:normal; opacity:0;
+    background:linear-gradient(180deg,#fff8e6 0%, #f1ece2 35%, #c9a96e 70%, #8a6b3a 100%);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    -webkit-text-stroke:.6px rgba(201,169,110,.45);
+    filter:drop-shadow(0 0 14px rgba(201,169,110,.35)) drop-shadow(0 0 2px rgba(0,0,0,.9));
+    animation:in .9s cubic-bezier(.16,1,.3,1) forwards; }
   #words.out { opacity:0; filter:blur(12px); transform:scale(1.08); transition:.5s; }
-  @keyframes in { from { opacity:0; transform:translateY(.8em) rotate(8deg); filter:blur(10px); } to { opacity:1; transform:none; filter:blur(0); } }
+  @keyframes in { from { opacity:0; transform:translateY(.8em) rotate(8deg) scale(.94); filter:blur(10px); } to { opacity:1; transform:none; filter:blur(0); } }
   #code { position:fixed; left:50%; bottom:calc(14px + env(safe-area-inset-bottom,0px)); transform:translateX(-50%); width:min(92vw,480px); height:110px; padding:14px; border:1px solid #26262b; background:#060607; font:13px/20px ui-monospace,Consolas,monospace; color:#8d8f96; white-space:pre; overflow:hidden; transition:1s; }
   #code.gone { opacity:0; transform:translate(-50%,180px); }
   .row { position:fixed; left:0; right:0; bottom:calc(24px + env(safe-area-inset-bottom,0px)); display:flex; gap:12px; justify-content:center; padding:0 16px; }
@@ -39,7 +45,7 @@
 </head>
 <body>
 <canvas id="c"></canvas>
-<img id="grandpa" src="imagesny/grandfather.png" alt="" aria-hidden="true">
+<audio id="bgm" src="sound/ny.m4a" preload="auto" loop></audio>
 <div id="vig"></div>
 <div id="bar"></div>
 <div id="words"></div>
@@ -52,15 +58,20 @@
 // Имя адресата: впишите вместо '' в конце следующей строки
 const NAME = new URLSearchParams(location.search).get('name') || 'Ребятки';
 const PHOTO = 'photo.jpg';
-const REPLY = '';   // например 'https://t.me/ваш_ник'
+const REPLY = '@S_SurgeZl';   // например 'https://t.me/ваш_ник'
 const TOTAL = 60;
+// ===== ЗВУК =====
+const VOLUME = 0.3;      // <-- ГРОМКОСТЬ (0.0 … 1.0), меняй тут
+const SOUND_START = 0;    // с какой секунды трека стартовать
+const SOUND_FADE_START = 49; // с какой секунды начать приглушать
+const SOUND_FADE_END = 53;   // на какой секунде выключить (0)
 // ТЕКСТ ПОЗДРАВЛЕНИЯ: [секунда, фраза], меняйте для каждого человека
 const LINES = [
-  [1, NAME ? NAME + ', its for u' : 'это тебе'], [6, 'Внимательно'],
-  [11, 'Во-первых – год был тяжёлый'], [16, 'было всякое...'],
-  [21, 'Смех'], [24, 'Машинки'], [27, 'Путешествия'], [30, 'Футбольчик'],
-  [33, 'Во-вторых'],
-  [37, '6 июля до слёз'], [45, '...вот и все итоги...'],
+  [1, NAME ? NAME + '' : 'это тебе'], [4.5, 'its for u'],
+  [8, 'Внимательно!'], [10.5, 'Год был не простым...'],
+  [16.5, 'даже, так себе'], [21, '-Смех'], [22.5, '-Машинки'], [24, '-Путешествия'],
+  [25.5, '-Футбольчик'],
+  [27, '06.07.26 вообще до слёз'], [30, '...вот и все итоги...'],
   [51, 'NYr everyone'], [56, 'Happy Happy']
 ];
 // =====================
@@ -68,7 +79,9 @@ const $ = id => document.getElementById(id);
 const cv = $('c'), R = Math.random, TAU = Math.PI * 2;
 const N = Math.min(innerWidth, innerHeight) < 700 ? 24000 : 40000;
 // [секунда, фигура]: 0 галактика, 1 ёлка, 2 звёзды, 3 цифры, 4 цветок, 5 салют, 6 кольцо
-const SCENES = [[0,0],[10,1],[20,2],[30,3],[38,4],[50,5],[56,6]];
+// [секунда, фигура]: 0 галактика, 1 ёлка, 2 звёзды, 3 цифры, 4 цветок, 5 салют, 6 кольцо, 7 ёлка+мужчина+Кремль
+const SCENES = [[0,0],[10,1],[20,8],[23,3],[30,4],[50,5],[56,6]];
+
 
 const VS = `
 precision highp float;
@@ -89,7 +102,13 @@ vec3 place(float m, vec4 buf, out vec4 c){
   vec3 p = buf.xyz;
   c = vec4(pal(buf.w), 1.0);
   if(m<0.5) return rotX(rotY(p, T*.25), .95);
-  if(m<1.5) return rotY(p, T*.6);
+  if(m<1.5){
+    if(buf.w<3.5) return rotY(p, T*.6);
+    vec3 k = buf.w<4.5 ? vec3(.12,.16,.28) : buf.w<5.5 ? vec3(.85,.85,.88) : buf.w<6.5 ? vec3(.42,.29,.22) : vec3(.45,.56,.80);
+    if(buf.w>7.5) k = buf.w<8.5 ? vec3(.62,.13,.11) : buf.w<9.5 ? vec3(.10,.48,.36) : buf.w<10.5 ? vec3(1.0,.74,.30) : vec3(1.0,.12,.18);
+    c = vec4(k, 1.0);
+    return p;
+  }
   if(m<2.5){
     float f = fract(r.z + T*.3), an = r.x*6.2832, rad = .12 + r.y*.9;
     c = vec4(pal(floor(r.w*4.0)), smoothstep(0.0, .5, f));
@@ -109,6 +128,27 @@ vec3 place(float m, vec4 buf, out vec4 c){
     vec3 o = vec3(sin(g*2.4)*.62, cos(g*4.1)*.8 - .1, 0.0);
     c = vec4(pal(mod(g, 3.0)), (1.0-f)*(1.0-f)*2.2);
     return o + vec3(q*cos(an), q*sin(an), z)*rad + vec3(0.0, f*f*.35, 0.0);
+  }
+
+if(m>7.5){
+    // «полёт без галактики»: цель — те же точки, что и в ёлке, но сжатые к центру
+    // чтобы разлёт был заметен, а сборки в фигуру не было
+    c = vec4(pal(1.0), 1.0);
+    return p * 0.15;
+  }
+  if(m<6.5){
+    // тройное кольцо: индекс кольца в buf.w -> своя скорость/направление/наклон
+float id = floor(buf.w + .5);              // 0,1,2
+    float colId = (id == 0.0) ? 1.0 : (id == 1.0 ? 0.0 : 3.0);
+    c = vec4(pal(colId), 1.0);
+    float dir = (id == 1.0) ? -1.0 : 1.0;      // среднее крутится назад
+    float spd = (id == 0.0) ? .55 : (id == 1.0 ? -.85 : 1.25);
+    vec3 p2 = p;
+    p2 = rotX(p2, .5 + id * .35 + sin(T*.4 + id)*.12); // наклон орбиты
+    p2 = rotY(p2, T * spd);
+    // лёгкая пульсация радиуса, чтобы орбиты «дышали» по-разному
+    p2.xy *= 1.0 + .03 * sin(T * 1.3 + id * 2.1);
+    return p2;
   }
   return rotY(p, sin(T*.5)*.4);
 }
@@ -178,7 +218,54 @@ B[0] = buffer(() => { // галактика
   const r = Math.pow(R(), .8) * 1.35, a = r * 3.4 + (R() * 3 | 0) * TAU / 3 + jit(.7);
   return [Math.cos(a) * r, jit(.09), Math.sin(a) * r, r < .35 ? 1 : R() < .5 ? 3 : 0];
 });
+function kremlin() {
+  const s = -.74, t = R(), v = R(), u = R() * 2 - 1;
+  let x, y, w = 8;
+  if (t < .2) { x = u * 1.2; y = .9 + v * .24; w = v < .08 ? 5 : 8; }
+  else if (t < .34) {
+    const m = R() - .5, top = .79 + Math.max(0, .05 - Math.abs(m) * .12);
+    x = (Math.floor(R() * 15) - 7) * .17 + m * .1; y = top + v * (.9 - top);
+  }
+  else if (t < .56) { x = s + u * .24; y = .2 + v * .94; w = v < .04 ? 5 : 8; }
+  else if (t < .7) {
+    x = s + u * .18; y = -.3 + v * .5; w = v < .06 ? 5 : 8;
+    if (Math.hypot(x - s, y + .05) < .13) w = 4;
+  }
+  else if (t < .8) {
+    const a = R() * TAU;
+    w = 10;
+    if (v < .7) { x = s + Math.cos(a) * .13; y = -.05 + Math.sin(a) * .13; }
+    else { x = s + u * .006; y = -.05 - R() * .1; }
+  }
+  else if (t < .93) { y = -.9 + .6 * Math.sqrt(v); x = s + u * .2 * Math.sqrt(v); w = 9; }
+  else {
+    const a = R() * TAU, r = .12 * Math.sqrt(v) * (.4 + .6 * Math.abs(Math.cos(a * 2.5)) ** 3);
+    x = s + Math.sin(a) * r; y = -1.02 - Math.cos(a) * r; w = 11;
+  }
+  return [x, y, -.9, w];
+}
+function man() {
+  const half = y => y < -.5 ? .14 + (y + .72) * 1.5 : .47 - (y + .5) * .12;
+  const oval = (x, y, a, b) => (x / a) ** 2 + (y / b) ** 2 < 1;
+  const inside = (x, y) => oval(x, y + 1.02, .17, .23) ||
+    (y > -.83 && y < .8 && Math.abs(x) < (y < -.72 ? .08 : half(y)));
+  let x, y;
+  do { x = R() - .5; y = R() * 2.06 - 1.26; } while (!inside(x, y));
+  const ax = Math.abs(x), e = .025;
+  let w = y < -.72 ? 6 : 4;
+  if (!inside(x - e, y) || !inside(x + e, y) || !inside(x, y - e) || (Math.abs(ax - .31) < .012 && y > -.4)) w = 7;
+  if (y > -.72 && ax < .13 * (-.02 - y) / .7) w = 5;
+  if (R() < .2) {
+    x = .02 + R() * .34; y = -.33 + R() * .48;
+    w = Math.floor(y * 22 + 20) % 3 === 0 && x > .06 && x < .32 ? 4 : 5;
+  }
+  if (oval(x - .03, y - .13, .06, .07) || oval(x - .35, y - .07, .06, .07)) w = 6;
+  return [x + .55, y, -.6, w];
+}
 B[1] = buffer(() => { // ёлка
+  const z = R();
+  if (z < .28) return man();
+  if (z < .52) return kremlin();
   const q = R(), arm = R() * 3 | 0;
   if (q < .03) { const a = R() * TAU, r = .14 * R() * (.4 + .6 * Math.pow(Math.abs(Math.cos(a * 2.5)), 3)); return [Math.sin(a) * r, -1.04 - Math.cos(a) * r, jit(.02), 1]; }
   if (q < .13) { const a = R() * TAU, r = .55 + (R() * 3 | 0) * .2 + jit(.02); return [Math.cos(a) * r, .95, Math.sin(a) * r, 3]; }
@@ -203,9 +290,13 @@ B[4] = buffer(() => { // цветок
   const c = Math.cos(phi), s = Math.sin(phi);
   return [c * r - s * w, .25 - h, s * r + c * w, edge ? (L < 2 ? 1 : 0) : 2];
 });
-B[6] = buffer(() => { // кольцо
-  const a = R() * TAU, wide = R() < .2, r = 1.12 + jit(wide ? .5 : .05);
-  return [Math.cos(a) * r, Math.sin(a) * r, jit(.12), wide ? 3 : R() < .6 ? 1 : 0];
+B[6] = buffer(() => { // тройное кольцо (w = индекс кольца 0/1/2)
+  const ring = R() * 3 | 0;
+  const a = R() * TAU;
+  const baseR = [0.92, 1.18, 1.46][ring];
+  const wide = R() < (ring === 1 ? .35 : .12);
+  const r = baseR + jit(wide ? .16 : .035);
+  return [Math.cos(a) * r, Math.sin(a) * r, jit(.10), ring];
 });
 
 let tap = [0, 0, -99], start = performance.now(), line = -1;
@@ -235,13 +326,13 @@ function say(text) {
   }
 }
 
-const SOURCE = "const year = 2027;\nconst wishes = ['здоровье', 'удача', 'любовь'];\nfor (const wish of wishes) send(wish);\nyou.smile();";
+const SOURCE = "const year = 2027; ТЫКНИ\nconst main = ['К.Роналду', 'Кабо-Верде', 'NLC', 'Work', 'Love'];\nfor (someone special) send(smile more often);\nyou.smile(is the best);";
 
 function frame(now) {
   const t = Math.max(0, (now - start) / 1000), s = Math.min(TOTAL, t);
   let i = 0;
   while (i + 1 < SCENES.length && t >= SCENES[i + 1][0]) i++;
-  const [at, mode] = SCENES[i], prev = i ? SCENES[i - 1][1] : 2;
+const [at, mode] = SCENES[i], prev = (mode === 0 || !i) ? 2 : SCENES[i - 1][1];
 
   gl.clear(gl.COLOR_BUFFER_BIT);
   [B[prev] || B[0], B[mode] || B[0], seeds].forEach((b, n) => {
@@ -261,9 +352,22 @@ function frame(now) {
   if (LINES[cur + 1] && LINES[cur + 1][0] - s < .45) $('words').classList.add('out');
   $('code').textContent = SOURCE.slice(0, s * 16);
   $('code').classList.toggle('gone', s > 10);
-  $('grandpa').classList.toggle('visible', s >= 11 && s < 16);
   $('bar').style.width = s / TOTAL * 100 + '%';
-  if (s >= TOTAL && $('end2').hidden && $('photo').hidden) $('end1').hidden = false;
+if (s >= TOTAL && $('end2').hidden && $('photo').hidden) $('end1').hidden = false;
+
+  // ===== ЗВУК: плавное затухание к 50с =====
+  const a = $('bgm');
+  if (a && a.src) {
+    if (s >= SOUND_FADE_END) {
+      if (!a.paused) a.pause();
+      a.volume = 0;
+    } else {
+      // линейное затухание от SOUND_FADE_START к SOUND_FADE_END
+      const k = Math.min(1, Math.max(0, (s - SOUND_FADE_START) / (SOUND_FADE_END - SOUND_FADE_START)));
+      a.volume = VOLUME * (1 - k);
+    }
+  }
+
   requestAnimationFrame(frame);
 }
 
@@ -278,8 +382,20 @@ $('pic').onerror = () => { $('pic').hidden = true; $('nophoto').hidden = false; 
 $('pic').src = PHOTO;
 if (REPLY) $('thanks').href = REPLY;
 else $('thanks').onclick = () => { window.close(); $('thanks').textContent = 'Можно закрыть'; };
+let audioStarted = false;
+function startAudio() {
+  if (audioStarted) return;
+  const a = $('bgm');
+  if (!a) return;
+  audioStarted = true;
+  a.volume = VOLUME;
+  // синхронизация: если тапнули не с 0-й секунды — стартуем с SOUND_START
+  a.currentTime = SOUND_START;
+  a.play().catch(() => {}); // если браузер всё же заблокирует — молча игнорим
+}
 addEventListener('pointerdown', e => {
   tap = [e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2, performance.now()];
+  startAudio();
 });
 addEventListener('resize', resize);
 resize();

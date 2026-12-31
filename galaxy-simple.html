@@ -1,23 +1,30 @@
+// Сонечка
 <!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>С Новым 2027 годом!</title>
+<title>Сонечка, с праздником!</title>
 <meta name="claude:search" content="Минутная анимированная новогодняя открытка на 2027 год. Линии света складываются в ёлку, цифры 2027 и цветок, крупные фразы сменяют друг друга, в конце кнопки и общее фото.">
-<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@200;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@300;600&family=Unbounded:wght@200;600&display=swap" rel="stylesheet">
 <style>
   * { margin:0; padding:0; box-sizing:border-box; }
   body { height:100vh; height:100dvh; overflow:hidden; background:#000; color:#f1ece2; font-family:Unbounded,system-ui,sans-serif; }
   canvas { position:fixed; inset:0; touch-action:none; }
   #bar { position:fixed; top:env(safe-area-inset-top,0px); left:0; height:2px; background:#c9a96e; }
-  #words { position:fixed; left:0; right:0; top:70%; padding:0 14px; text-align:center; font-weight:600; font-size:clamp(24px,7vw,64px); line-height:1.2; pointer-events:none; }
+  #words { position:fixed; left:0; right:0; top:70%; padding:0 14px; text-align:center; font-family:Comfortaa,Unbounded,system-ui,sans-serif; font-weight:300; font-size:clamp(24px,7vw,64px); line-height:1.15; letter-spacing:.01em; pointer-events:none; }
   #words .w { display:inline-block; white-space:nowrap; margin:0 .25em; }
-  #words i { display:inline-block; font-style:normal; opacity:0; animation:in .9s cubic-bezier(.16,1,.3,1) forwards; }
+  #words i { display:inline-block; font-style:normal; opacity:0;
+    background:linear-gradient(180deg,#fff8e6 0%, #f1ece2 35%, #c9a96e 70%, #8a6b3a 100%);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    -webkit-text-stroke:.5px rgba(201,169,110,.4);
+    filter:drop-shadow(0 0 14px rgba(201,169,110,.32)) drop-shadow(0 0 2px rgba(0,0,0,.9));
+    animation:in .9s cubic-bezier(.16,1,.3,1) forwards; }
   #words.out { opacity:0; filter:blur(12px); transform:scale(1.08); transition:.5s; }
-  @keyframes in { from { opacity:0; transform:translateY(.8em) rotate(8deg); filter:blur(10px); } to { opacity:1; transform:none; filter:blur(0); } }
+  @keyframes in { from { opacity:0; transform:translateY(.8em) rotate(8deg) scale(.94); filter:blur(10px); } to { opacity:1; transform:none; filter:blur(0); } }
   #code { position:fixed; left:50%; bottom:calc(14px + env(safe-area-inset-bottom,0px)); transform:translateX(-50%); width:min(92vw,480px); height:110px; padding:14px; border:1px solid #26262b; background:#060607; font:13px/20px ui-monospace,Consolas,monospace; color:#8d8f96; white-space:pre; overflow:hidden; transition:1s; }
-  #code.gone { opacity:0; transform:translate(-50%,180px); }
+#code.gone { opacity:0; transform:translate(-50%,180px); }
+  #logo { position:absolute; top:8px; right:10px; width:26px; height:26px; max-width:26px; max-height:26px; object-fit:contain; opacity:.8; pointer-events:none; filter:drop-shadow(0 0 4px rgba(0,0,0,.6)); }
   .row { position:fixed; left:0; right:0; bottom:calc(24px + env(safe-area-inset-bottom,0px)); display:flex; gap:12px; justify-content:center; padding:0 16px; }
   .btn { flex:1; max-width:200px; padding:16px 8px; font:600 12px Unbounded,system-ui,sans-serif; text-align:center; text-decoration:none; cursor:pointer; background:#000; color:#f1ece2; border:1px solid #55555c; border-radius:2px; }
   .btn.main { background:#f1ece2; color:#000; border-color:#f1ece2; }
@@ -30,34 +37,276 @@
 </head>
 <body>
 <canvas id="c"></canvas>
+<audio id="bgm" src="sound/ny.m4a" preload="auto" loop></audio>
+<canvas id="gl" style="position:fixed;inset:0;pointer-events:none"></canvas>
+<canvas id="dust" style="position:fixed;inset:0;pointer-events:none;z-index:1"></canvas>
 <div id="bar"></div>
 <div id="words"></div>
-<div id="code"></div>
+<div id="code"><span id="codetext"></span><img id="logo" src="imagesny/logo.png" alt=""></div>
 <div class="row" id="end1" hidden><button class="btn" id="again">Ещё раз</button><button class="btn main" id="show">Общее фото</button></div>
 <div class="row" id="end2" hidden><button class="btn" id="again2">Смотреть ещё</button><a class="btn main" id="thanks" target="_blank" rel="noopener">Спасибо</a></div>
 <div id="photo" hidden><button id="back" aria-label="Назад">←</button><img id="pic" alt="Наше общее фото"><p id="nophoto" hidden>Здесь будет ваше фото: положите photo.jpg рядом с файлом</p></div>
 <script>
+// ===== Отдельный WebGL-слой: ТОЛЬКО цветок (сцена 38–50с), 1:1 как в «Канал» =====
+(() => {
+  const cv = document.getElementById('gl');
+  const gl = cv.getContext('webgl', { alpha: true, antialias: false });
+  if (!gl) return;
+  const R = Math.random, TAU = Math.PI * 2, N = 30000;
+
+  const VS = `
+precision highp float;
+attribute vec4 a, b, r;
+uniform float T, px, bloom;
+uniform vec2 sc;
+varying vec4 col;
+vec3 rotY(vec3 p, float v){ float c=cos(v), s=sin(v); return vec3(p.x*c+p.z*s, p.y, p.z*c-p.x*s); }
+vec3 rotX(vec3 p, float v){ float c=cos(v), s=sin(v); return vec3(p.x, p.y*c+p.z*s, p.z*c-p.y*s); }
+vec3 pal(float i){
+  if(i<0.5) return vec3(.95,.91,.84);
+  if(i<1.5) return vec3(.86,.65,.34);
+  if(i<2.5) return vec3(.80,.14,.32);
+  return vec3(.34,.48,.80);
+}
+void main(){
+  vec3 p = a.xyz;
+  vec4 c = vec4(pal(a.w), 1.0);
+  float q = length(p.xz);
+  p.xz *= mix(.25, 1.0, bloom);
+  p.y -= q*(1.0-bloom)*.8;
+  p = rotX(rotY(p, T*.3), .85);
+  float per = 3.5/max(3.5-p.z, .4);
+  vec2 q2 = vec2(p.x*sc.x, -p.y*sc.y)*per + vec2(0.0, .22);
+  float base = px*(2.0 + r.y*2.2)*per;
+  float blur = min(abs(p.z), 1.6)*px*2.0;
+  float tw = .75 + .25*sin(T*3.0 + r.x*90.0);
+  gl_PointSize = min(base + blur, 63.0);
+  col = vec4(c.rgb, c.a*tw*.6*base/(base + blur*1.4));
+  gl_Position = vec4(q2, 0.0, 1.0);
+}`;
+  const FS = `
+precision mediump float;
+varying vec4 col;
+void main(){
+  float s = max(0.0, 1.0 - length(gl_PointCoord - .5)*2.0);
+  gl_FragColor = vec4(col.rgb, col.a*s*s*1.7);
+}`;
+
+  const prog = gl.createProgram();
+  for (const [t, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) {
+    const sh = gl.createShader(t); gl.shaderSource(sh, src); gl.compileShader(sh);
+    gl.attachShader(prog, sh);
+  }
+  gl.linkProgram(prog); gl.useProgram(prog);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+  gl.clearColor(0, 0, 0, 0);
+
+  const U = {};
+  for (const n of ['T','px','bloom','sc']) U[n] = gl.getUniformLocation(prog, n);
+  const loc = ['a','b','r'].map(n => { const l = gl.getAttribLocation(prog, n); gl.enableVertexAttribArray(l); return l; });
+
+  const jit = v => (R() + R() + R() - 1.5) * v;
+  function buf(fn) {
+    const d = new Float32Array(N * 4);
+    for (let i = 0; i < N; i++) d.set(fn(i), i * 4);
+    const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+    gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW); return b;
+  }
+  // ТОЧНО B[4] из «Канал»
+  const B4 = buf(() => {
+    if (R() < .04) return [jit(.12), -.05 + jit(.1), jit(.12), 1];
+    const L = Math.sqrt(R()) * 6 | 0, n = 3 + (L >> 1), len = .34 + L * .16;
+    let u = Math.sqrt(R()), v = R() * 2 - 1;
+    const edge = R() < .3;
+    if (edge) { if (R() < .75) v = Math.sign(v); else u = 1; }
+    const phi = (R() * n | 0) * TAU / n + L * 1.9, ang = .1 + L * .23 + .55 * u * u;
+    const r = Math.sin(ang) * u * len, h = Math.cos(ang) * u * len + .16 * v * v * u * len;
+    const w = v * len * .6 * Math.sin(Math.PI * (u * .78 + .08));
+    const c = Math.cos(phi), s = Math.sin(phi);
+    return [c * r - s * w, .25 - h, s * r + c * w, edge ? (L < 2 ? 1 : 0) : 2];
+  });
+  const seeds = buf(() => [R(), R(), R(), R()]);
+
+  function resize() {
+    const d = Math.min(devicePixelRatio || 1, 2), W = innerWidth, H = innerHeight;
+    cv.width = W * d; cv.height = H * d;
+    cv.style.width = W + 'px'; cv.style.height = H + 'px';
+    gl.viewport(0, 0, cv.width, cv.height);
+    const S = Math.min(W * .43, H * .28);
+    gl.uniform2f(U.sc, 2 * S / W, 2 * S / H);
+    gl.uniform1f(U.px, d * Math.max(.8, Math.min(W, H) / 750));
+  }
+  addEventListener('resize', resize); resize();
+
+  function tick(now) {
+    const t = (window.__start ? (now - window.__start) / 1000 : 0);
+if (t >= 39.3 && t < 50) {
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.bindBuffer(gl.ARRAY_BUFFER, B4);
+      gl.vertexAttribPointer(loc[0], 4, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, B4);
+      gl.vertexAttribPointer(loc[1], 4, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, seeds);
+      gl.vertexAttribPointer(loc[2], 4, gl.FLOAT, false, 0, 0);
+      gl.uniform1f(U.T, t);
+      // раскрытие начинается с 38с и идёт ~7с
+gl.uniform1f(U.bloom, Math.min(1, Math.max(0, (t - 39.8) / 6)));
+      gl.drawArrays(gl.POINTS, 0, N);
+    } else {
+      gl.clear(gl.COLOR_BUFFER_BIT);
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+})();
+</script>
+<script>
+// ===== Нижний «ковёр» из белой пыли/звёзд (WebGL, тот же стиль) =====
+(() => {
+  const cv = document.getElementById('dust');
+  const gl = cv.getContext('webgl', { alpha: true, antialias: false });
+  if (!gl) return;
+  const R = Math.random, N = 200000;
+
+  const VS = `
+precision highp float;
+attribute vec4 a;
+uniform float T, px, vis;
+uniform vec2 sc;
+uniform vec3 tap;
+varying float vTw;
+varying float vVis;
+void main(){
+  vec3 p = a.xyz;
+  p.x += sin(T*.35 + p.z*6.0) * .015;
+  p.y += sin(T*.55 + p.x*4.0) * .012;
+
+  // волновой «горизонт»: верх ковра гуляет по x
+  float waveTop = .20 + .045 * sin(p.x * 5.0 + T * 1.1)
+                       + .020 * sin(p.x * 11.0 - T * 1.7);
+  // нормируем p.y (0..1) в высоту с волной
+  float h = p.y * waveTop * sc.y;
+
+  vec2 q = vec2(p.x * sc.x * 1.15, -1.0 + h);
+
+  // бегущая волна внутри ковра (по высоте и фазе x)
+  q.y += sin(p.x * 8.0 - T * 2.2 + p.y * 3.0) * .012 * p.y;
+
+  // === ТАП-ЛИНЗА (разлёт от точки нажатия) ===
+vec2 d = (q - tap.xy);
+  float len = length(d) + .001;
+  float x = (len - tap.z * 1.2) * 6.0;
+  // затухание по времени и по высоте ковра (верх почти не двигается)
+  float amp = exp(-x*x) * exp(-tap.z * 2.2) * .12 * (1.0 - p.y * .85);
+  q += d / len * amp;
+
+  float fade = smoothstep(0.0, 1.0, 1.0 - p.y);
+  vVis = vis;
+  vTw = (.6 + .4 * sin(T*2.4 + a.w*17.0 + p.x*9.0)) * fade;
+  float base = px * (1.4 + a.w*2.2);
+  gl_PointSize = min(base, 42.0);
+  gl_Position = vec4(q, 0.0, 1.0);
+}
+  `;
+  const FS = `
+precision mediump float;
+varying float vTw;
+varying float vVis;
+void main(){
+  float s = max(0.0, 1.0 - length(gl_PointCoord - .5)*2.0);
+  float a = s*s * (0.55 + 0.45*vTw) * vVis;
+  gl_FragColor = vec4(vec3(1.0, .97, .9), a*0.9);
+}
+  `;
+
+  const prog = gl.createProgram();
+  for (const [t, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]]) {
+    const sh = gl.createShader(t); gl.shaderSource(sh, src); gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) console.warn(gl.getShaderInfoLog(sh));
+    gl.attachShader(prog, sh);
+  }
+  gl.linkProgram(prog); gl.useProgram(prog);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+  gl.clearColor(0, 0, 0, 0);
+
+const U = {};
+  for (const n of ['T','px','sc','vis','tap']) U[n] = gl.getUniformLocation(prog, n);
+  const locA = gl.getAttribLocation(prog, 'a');
+  gl.enableVertexAttribArray(locA);
+
+  const d = new Float32Array(N * 4);
+  for (let i = 0; i < N; i++) {
+    const x = R() * 2.2 - 1.1;
+const y = Math.pow(R(), 1.5);
+    d.set([x, y, R(), R()], i * 4);
+  }
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW);
+
+  function resize() {
+    const k = Math.min(devicePixelRatio || 1, 2), W = innerWidth, H = innerHeight;
+    cv.width = W * k; cv.height = H * k;
+    cv.style.width = W + 'px'; cv.style.height = H + 'px';
+    gl.viewport(0, 0, cv.width, cv.height);
+    gl.uniform2f(U.sc, 2, 2);
+    gl.uniform1f(U.px, k * Math.max(.8, Math.min(W, H) / 750));
+  }
+  addEventListener('resize', resize); resize();
+
+  function tick(now) {
+    const t = (window.__start ? (now - window.__start) / 1000 : 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.vertexAttribPointer(locA, 4, gl.FLOAT, false, 0, 0);
+gl.uniform1f(U.T, t);
+    // появляется с ёлкой (10с, ~2с) и угасает к финалу (58→60с)
+    const appear = Math.min(1, Math.max(0, (t - 10) / 2));
+    const vanish = 1 - Math.min(1, Math.max(0, (t - 58) / 2));
+    gl.uniform1f(U.vis, appear * vanish);
+    // тап-линза
+    gl.uniform3f(U.tap, tap[0], tap[1], tap[2] > 0 ? (performance.now() - tap[2]) / 1000 : 99);
+    gl.drawArrays(gl.POINTS, 0, N);
+    requestAnimationFrame(tick);
+  }
+
+  let tap = [0, 0, 0];
+  addEventListener('pointerdown', e => {
+    tap = [e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2, performance.now()];
+  });
+
+  requestAnimationFrame(tick);
+})();
+</script>
+<script>
 // ===== НАСТРОЙКИ =====
-// Имя адресата: впишите вместо '' в конце следующей строки
-const NAME = new URLSearchParams(location.search).get('name') || '';
-const PHOTO = 'photo.jpg';
-const REPLY = '';   // например 'https://t.me/ваш_ник'
+const NAME = new URLSearchParams(location.search).get('name') || 'Софья Ивановна!';
+const PHOTO = 'imagesny/sofia.jpg';
+const REPLY = 'https://t.me/S_SurgeZl';
 const TOTAL = 60;
-// ТЕКСТ ПОЗДРАВЛЕНИЯ: [секунда, фраза], меняйте для каждого человека
+// ===== ЗВУК =====
+const VOLUME = 0.3;      // <-- ГРОМКОСТЬ (0.0 … 1.0), меняй тут
+const SOUND_START = 0;    // с какой секунды трека стартовать
+const SOUND_FADE_START = 49; // с какой секунды начать приглушать
+const SOUND_FADE_END = 53;   // на какой секунде выключить (0)
+// ТЕКСТ ПОЗДРАВЛЕНИЯ
 const LINES = [
-  [1, NAME ? NAME + ', это тебе' : 'это тебе'], [6, 'смотри внимательно'],
-  [11, 'ещё один год позади'], [16, 'в нём было всякое'],
-  [21, 'смех'], [23, 'дорога'], [25, 'тепло'], [27, 'мы'],
-  [30, 'а впереди'],
-  [39, 'пусть всё цветёт'], [45, 'и сбывается'],
-  [51, 'с новым годом'], [56, 'я тебя люблю']
+  [1, NAME ? NAME + '' : 'это для Вас'], [6, 'Happy NYr'],
+  [11, 'Пусть новый год будет ярким'], [16, 'лёгким и максимально крутым'],
+  [21, 'Желаю хорошего настроения'], [23, 'ещё больше смеха'], [25, 'И special aesthetic'], [27, ''],
+  [30, 'Keep the vibe alive, bro'],
+  [39, ''], [45, ''],
+  [39, 'С Новым 2027 Годом!'], [50, 'Happy Happy']
 ];
 // =====================
 const $ = id => document.getElementById(id);
 const cv = $('c'), ctx = cv.getContext('2d');
 const N = 2600, R = Math.random, TAU = Math.PI * 2;
 let W, H, S, start = performance.now(), line = -1;
+window.__start = start;
+
 const ps = Array.from({ length: N }, (_, i) => ({ k: i / N, r: R(), q: R(), x: 0, y: 0, vx: 0, vy: 0 }));
+
 const t2 = document.createElement('canvas'); t2.width = 300; t2.height = 120;
 const g = t2.getContext('2d', { willReadFrequently: true });
 g.font = '900 110px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -80,8 +329,24 @@ const SCENES = [
     return [Math.cos(a) * r, Math.sin(a) * r * .55 + (p.q - .5) * .08, 0];
   }],
   [10, (p, s) => {
-    const a = p.k * 38 + (p.r < .5 ? 0 : Math.PI) + s * 1.1, r = p.k * .72;
-    return [Math.cos(a) * r, -.95 + p.k * 1.85 + Math.sin(a) * r * .22, p.r < .5 ? 0 : 1];
+    // ветви-спираль
+    if (p.q > .30) {
+      const a = p.k * 38 + (p.r < .5 ? 0 : Math.PI) + s * 1.1, r = p.k * .72;
+      return [Math.cos(a) * r, -.95 + p.k * 1.85 + Math.sin(a) * r * .22, p.r < .5 ? 0 : 1];
+    }
+    // шары-украшения (сверху вниз)
+    if (p.q > .12) {
+      const lvl = p.r;
+      const y = -.80 + lvl * 1.55;
+      const rr = .10 + lvl * .58;
+      const a = p.k * TAU;
+      const rad = rr * (.88 + .12 * Math.sin(a * 3 + lvl * 18));
+      const c = lvl < .35 ? 2 : lvl < .7 ? 1 : 0;
+      return [Math.cos(a) * rad, y + Math.sin(a) * rad * .18, c];
+    }
+    // звезда-верхушка
+    const a = p.k * TAU, r = .12 * p.r * (.3 + .7 * Math.pow(Math.abs(Math.cos(a * 2.5)), 3));
+    return [Math.cos(a) * r, -1.02 + Math.sin(a) * r, 1];
   }],
   [20, (p, s) => {
     const z = 1 - ((p.q + (s - 20) * .45) % 1), a = p.r * TAU, r = (.08 + p.k * .25) / (z + .05);
@@ -91,19 +356,24 @@ const SCENES = [
     const d = digits[p.r * digits.length | 0];
     return [d[0] * 1.08, d[1] * 1.08 + Math.sin(s * 2 + d[0] * 4) * .03, 1];
   }],
-  [38, (p, s) => {
-    const L = p.k * 5 | 0, n = 4 + L, len = .3 + L * .18;
-    const u = p.r * TAU, bloom = Math.min(1, (s - 38) / 7);
-    const phi = (p.q * n | 0) * TAU / n + L * .6 + (s - 38) * .12;
-    const along = (1 - Math.cos(u)) / 2 * len * (.35 + .65 * bloom);
-    const across = Math.sin(u) * len * .5 * bloom;
-    return [Math.cos(phi) * along - Math.sin(phi) * across,
-            Math.sin(phi) * along + Math.cos(phi) * across, L < 2 ? 1 : 2];
-  }],
+  // 38с: цветок рисует отдельный WebGL-слой; Canvas-частицы остаются на месте цифр
+  [38, (p, s) => [0, 0, 1]],
   [50, (p, s) => {
-    const a = p.r * TAU + s * .15;
-    const r = s < 52 ? (s - 50) * .7 * (.3 + p.q) : 1.08 + (p.q - .5) * .12 + Math.sin(a * 6 + s * 3) * .03;
-    return [Math.cos(a) * r, Math.sin(a) * r, p.k < .5 ? 1 : p.k < .8 ? 0 : 2];
+    const id = p.k * 5 | 0;
+    const base = [.60, .85, 1.10, 1.35, 1.60][id];
+    const spd  = [ .9, -.75, 1.15, -.95, .65][id];
+    const ax = [ .55, -.45, 1.15, -.95, .25][id];
+    const az = [ .20,  .65, -.35, 1.05, -.75][id];
+    const a = p.r * TAU + s * spd;
+    const grow = s < 52 ? (s - 50) * .7 * (.3 + p.q) : 1;
+    const r = (base + (p.q - .5) * .05 + Math.sin(a * 4 + s * 2 + id) * .02) * grow;
+    let x = Math.cos(a) * r, y = Math.sin(a) * r, z = 0;
+    let c = Math.cos(ax), sn = Math.sin(ax);
+    let y1 = y * c - z * sn, z1 = y * sn + z * c;
+    c = Math.cos(az); sn = Math.sin(az);
+    let x2 = x * c - y1 * sn, y2 = x * sn + y1 * c;
+    const per = 1.6 / (1.6 - z1 * .45);
+    return [x2 * per, y2 * per, id === 0 || id === 2 ? 1 : id === 1 || id === 3 ? 0 : 2];
   }]
 ];
 const COLORS = ['#f1ece2', '#c9a96e', '#b03a52'];
@@ -123,7 +393,7 @@ function say(text) {
   }
 }
 
-const SOURCE = "const year = 2027;\nconst wishes = ['Вертолётка', 'Удача', 'Любовь'];\nfor (const wish of wishes) send(wish);\nyou.smile();";
+const SOURCE = "const year = 2027; ТЫКНИ\nconst wishes = ['Spring', 'Work', 'Lucky'];\nfor (const wish of wishes) send(love);\nyou.smile(is the best);";
 
 function frame(now) {
   const s = Math.min(TOTAL, Math.max(0, (now - start) / 1000));
@@ -148,16 +418,30 @@ function frame(now) {
   LINES.forEach(([at], i) => { if (s >= at) cur = i; });
   if (cur !== line) { line = cur; if (cur < 0) $('words').innerHTML = ''; else say(LINES[cur][1]); }
   if (LINES[cur + 1] && LINES[cur + 1][0] - s < .45) $('words').classList.add('out');
-  $('code').textContent = SOURCE.slice(0, s * 16);
+$('codetext').textContent = SOURCE.slice(0, s * 16);
   $('code').classList.toggle('gone', s > 10);
   $('bar').style.width = s / TOTAL * 100 + '%';
-  if (s >= TOTAL && $('end2').hidden && $('photo').hidden) $('end1').hidden = false;
+if (s >= TOTAL && $('end2').hidden && $('photo').hidden) $('end1').hidden = false;
+
+  // ===== ЗВУК: плавное затухание к 50с =====
+  const a = $('bgm');
+  if (a && a.src) {
+    if (s >= SOUND_FADE_END) {
+      if (!a.paused) a.pause();
+      a.volume = 0;
+    } else {
+      // линейное затухание от SOUND_FADE_START к SOUND_FADE_END
+      const k = Math.min(1, Math.max(0, (s - SOUND_FADE_START) / (SOUND_FADE_END - SOUND_FADE_START)));
+      a.volume = VOLUME * (1 - k);
+    }
+  }
+
   requestAnimationFrame(frame);
 }
 
 function replay() {
   $('end1').hidden = $('end2').hidden = true;
-  start = performance.now(); line = -1;
+  start = performance.now(); window.__start = start; line = -1;
 }
 $('again').onclick = $('again2').onclick = replay;
 $('show').onclick = () => { $('photo').hidden = false; $('end1').hidden = true; };
@@ -166,11 +450,22 @@ $('pic').onerror = () => { $('pic').hidden = true; $('nophoto').hidden = false; 
 $('pic').src = PHOTO;
 if (REPLY) $('thanks').href = REPLY;
 else $('thanks').onclick = () => { window.close(); $('thanks').textContent = 'Можно закрыть'; };
+let audioStarted = false;
+function startAudio() {
+  if (audioStarted) return;
+  const a = $('bgm');
+  if (!a) return;
+  audioStarted = true;
+  a.volume = VOLUME;
+  a.currentTime = SOUND_START;
+  a.play().catch(() => {});
+}
 cv.addEventListener('pointerdown', e => {
   for (const p of ps) {
     const dx = p.x - e.clientX, dy = p.y - e.clientY, d = Math.hypot(dx, dy) || 1;
     if (d < 140) { p.vx += dx / d * 18; p.vy += dy / d * 18; }
   }
+  startAudio();
 });
 addEventListener('resize', resize);
 resize();
@@ -183,12 +478,12 @@ requestAnimationFrame(frame);
   const sky = document.createElement('div');
   sky.style.cssText = 'position:fixed;inset:0;pointer-events:none;overflow:hidden;background:radial-gradient(circle at 18% 22%,rgba(70,60,160,.22),transparent 48%),radial-gradient(circle at 82% 68%,rgba(140,40,100,.18),transparent 48%)';
   const add = css => { const e = document.createElement('i'); e.style.cssText = 'position:absolute;' + css; sky.append(e); return e; };
-  for (let i = 0; i < 220; i++) { // количество звёзд
+  for (let i = 0; i < 220; i++) {
     const d = Math.random() < .93 ? Math.random() * 1.4 + .5 : 2.8;
     add(`left:${Math.random() * 100}%;top:${Math.random() * 100}%;width:${d}px;height:${d}px;border-radius:50%;background:#fff`)
       .animate([{ opacity: .1 }, { opacity: .8 }], { duration: 1500 + Math.random() * 3000, delay: -Math.random() * 4000, iterations: Infinity, direction: 'alternate' });
   }
-  setInterval(() => { // падающая звезда
+  setInterval(() => {
     const s = add(`left:${20 + Math.random() * 75}%;top:${Math.random() * 40}%;width:110px;height:1px;background:linear-gradient(90deg,#fff,transparent)`);
     s.animate([{ transform: 'rotate(-35deg) translateX(0)', opacity: 0 }, { opacity: .9, offset: .2 }, { transform: 'rotate(-35deg) translateX(-260px)', opacity: 0 }], 1100).onfinish = () => s.remove();
   }, 3500);

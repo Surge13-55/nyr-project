@@ -1,23 +1,30 @@
+// Маргарита
 <!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>С Новым 2027 годом!</title>
+<title>Маргарита с НГ 2027!!!</title>
 <meta name="claude:search" content="Минутная анимированная новогодняя открытка на 2027 год. Линии света складываются в ёлку, цифры 2027 и цветок, крупные фразы сменяют друг друга, в конце кнопки и общее фото.">
-<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@200;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@300;600&family=Unbounded:wght@200;600&display=swap" rel="stylesheet">
 <style>
   * { margin:0; padding:0; box-sizing:border-box; }
   body { height:100vh; height:100dvh; overflow:hidden; background:#000; color:#f1ece2; font-family:Unbounded,system-ui,sans-serif; }
   canvas { position:fixed; inset:0; touch-action:none; }
   #bar { position:fixed; top:env(safe-area-inset-top,0px); left:0; height:2px; background:#c9a96e; }
-  #words { position:fixed; left:0; right:0; top:70%; padding:0 14px; text-align:center; font-weight:600; font-size:clamp(24px,7vw,64px); line-height:1.2; pointer-events:none; }
+#words { position:fixed; left:0; right:0; top:70%; padding:0 14px; text-align:center; font-family:Comfortaa,Unbounded,system-ui,sans-serif; font-weight:300; font-size:clamp(24px,7vw,64px); line-height:1.15; letter-spacing:.01em; pointer-events:none; }
   #words .w { display:inline-block; white-space:nowrap; margin:0 .25em; }
-  #words i { display:inline-block; font-style:normal; opacity:0; animation:in .9s cubic-bezier(.16,1,.3,1) forwards; }
+  #words i { display:inline-block; font-style:normal; opacity:0;
+    background:linear-gradient(180deg,#fff8e6 0%, #f1ece2 35%, #c9a96e 70%, #8a6b3a 100%);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    -webkit-text-stroke:.5px rgba(201,169,110,.4);
+    filter:drop-shadow(0 0 14px rgba(201,169,110,.32)) drop-shadow(0 0 2px rgba(0,0,0,.9));
+    animation:in .9s cubic-bezier(.16,1,.3,1) forwards; }
   #words.out { opacity:0; filter:blur(12px); transform:scale(1.08); transition:.5s; }
-  @keyframes in { from { opacity:0; transform:translateY(.8em) rotate(8deg); filter:blur(10px); } to { opacity:1; transform:none; filter:blur(0); } }
+  @keyframes in { from { opacity:0; transform:translateY(.8em) rotate(8deg) scale(.94); filter:blur(10px); } to { opacity:1; transform:none; filter:blur(0); } }
   #code { position:fixed; left:50%; bottom:calc(14px + env(safe-area-inset-bottom,0px)); transform:translateX(-50%); width:min(92vw,480px); height:110px; padding:14px; border:1px solid #26262b; background:#060607; font:13px/20px ui-monospace,Consolas,monospace; color:#8d8f96; white-space:pre; overflow:hidden; transition:1s; }
-  #code.gone { opacity:0; transform:translate(-50%,180px); }
+#code.gone { opacity:0; transform:translate(-50%,180px); }
+  #logo { position:absolute; top:8px; right:10px; width:26px; height:26px; max-width:26px; max-height:26px; object-fit:contain; opacity:.8; pointer-events:none; filter:drop-shadow(0 0 4px rgba(0,0,0,.6)); }
   .row { position:fixed; left:0; right:0; bottom:calc(24px + env(safe-area-inset-bottom,0px)); display:flex; gap:12px; justify-content:center; padding:0 16px; }
   .btn { flex:1; max-width:200px; padding:16px 8px; font:600 12px Unbounded,system-ui,sans-serif; text-align:center; text-decoration:none; cursor:pointer; background:#000; color:#f1ece2; border:1px solid #55555c; border-radius:2px; }
   .btn.main { background:#f1ece2; color:#000; border-color:#f1ece2; }
@@ -32,27 +39,33 @@
 </head>
 <body>
 <canvas id="c"></canvas>
+<audio id="bgm" src="sound/ny.m4a" preload="auto" loop></audio>
 <div id="vig"></div>
 <div id="bar"></div>
 <div id="words"></div>
-<div id="code"></div>
-<div class="row" id="end1" hidden><button class="btn" id="again">Ещё раз</button><button class="btn main" id="show">Общее фото</button></div>
+<div id="code"><span id="codetext"></span><img id="logo" src="imagesny/logo.png" alt=""></div>
+<div class="row" id="end1" hidden><button class="btn" id="again">Ещё раз</button><button class="btn main" id="show">Фото</button></div>
 <div class="row" id="end2" hidden><button class="btn" id="again2">Смотреть ещё</button><a class="btn main" id="thanks" target="_blank" rel="noopener">Спасибо</a></div>
 <div id="photo" hidden><button id="back" aria-label="Назад">←</button><img id="pic" alt="Наше общее фото"><p id="nophoto" hidden>Здесь будет ваше фото: положите photo.jpg рядом с файлом</p></div>
 <script>
 // ===== НАСТРОЙКИ =====
 // Имя адресата: впишите вместо '' в конце следующей строки
-const NAME = new URLSearchParams(location.search).get('name') || 'Анна';
-const PHOTO = 'imagesny/annaplusleon.jpg';
-const REPLY = 'https://t.me/Goshanlg';   // например 'https://t.me/ваш_ник'
+const NAME = new URLSearchParams(location.search).get('name') || 'Маргарита';
+const PHOTO = 'imagesny/margo.jpg';
+const REPLY = 'https://t.me/S_SurgeZl';   // например 'https://t.me/ваш_ник'
 const TOTAL = 60;
+// ===== ЗВУК =====
+const VOLUME = 0.3;      // <-- ГРОМКОСТЬ (0.0 … 1.0), меняй тут
+const SOUND_START = 0;    // с какой секунды трека стартовать
+const SOUND_FADE_START = 49; // с какой секунды начать приглушать
+const SOUND_FADE_END = 53;   // на какой секунде выключить (0)
 // ТЕКСТ ПОЗДРАВЛЕНИЯ: [секунда, фраза], меняйте для каждого человека
 const LINES = [
-  [1, NAME ? NAME + ', только для тебя' : ',только для тебя'], [6, 'Внимательно!'],
-  [11, 'Ещё один год позади'], [16, 'Но последние пару месяцев...'],
-  [21, 'Смех'], [23, 'Дорога'], [25, 'Тепло'], [27, 'МЫ'],
-  [30, 'А впереди ещё много всего'],
-  [39, 'Пусть всё ......'], [45, 'твои пожелания'],
+  [1, NAME ? NAME + '' : 'Сестра'], [6, 'открытка'],
+  [11, 'Поздравляю тебя'], [16, 'с Новым 2027 годом'],
+  [21, 'Смеха'], [23, 'Хороших оценок'], [25, 'Тёплой погоды'], [27, 'успехов'],
+  [30, 'Впереди много интересного'],
+  [39, 'Пусть всё будет прикольно'], [45, 'весело и легко'],
   [51, 'С новым годом'], [56, 'Happy Happy']
 ];
 // =====================
@@ -101,6 +114,17 @@ vec3 place(float m, vec4 buf, out vec4 c){
     vec3 o = vec3(sin(g*2.4)*.62, cos(g*4.1)*.8 - .1, 0.0);
     c = vec4(pal(mod(g, 3.0)), (1.0-f)*(1.0-f)*2.2);
     return o + vec3(q*cos(an), q*sin(an), z)*rad + vec3(0.0, f*f*.35, 0.0);
+  }
+if(m<6.5){
+    float id = floor(buf.w + .5);                 // 0/1/2 — три кольца
+    float colId = (id == 0.0) ? 1.0 : (id == 1.0 ? 0.0 : 3.0); // золото / крем / синий
+    c = vec4(pal(colId), 1.0);
+    float spd = (id == 0.0) ? .55 : (id == 1.0 ? -.85 : 1.25);
+    vec3 p2 = p;
+    p2 = rotX(p2, .5 + id * .35 + sin(T*.4 + id)*.12);
+    p2 = rotY(p2, T * spd);
+    p2.xy *= 1.0 + .03 * sin(T * 1.3 + id * 2.1);
+    return p2;
   }
   return rotY(p, sin(T*.5)*.4);
 }
@@ -195,9 +219,13 @@ B[4] = buffer(() => { // цветок
   const c = Math.cos(phi), s = Math.sin(phi);
   return [c * r - s * w, .25 - h, s * r + c * w, edge ? (L < 2 ? 1 : 0) : 2];
 });
-B[6] = buffer(() => { // кольцо
-  const a = R() * TAU, wide = R() < .2, r = 1.12 + jit(wide ? .5 : .05);
-  return [Math.cos(a) * r, Math.sin(a) * r, jit(.12), wide ? 3 : R() < .6 ? 1 : 0];
+B[6] = buffer(() => { // тройное кольцо (w = индекс кольца 0/1/2)
+  const ring = R() * 3 | 0;
+  const a = R() * TAU;
+  const baseR = [0.92, 1.18, 1.46][ring];
+  const wide = R() < (ring === 1 ? .35 : .12);
+  const r = baseR + jit(wide ? .16 : .035);
+  return [Math.cos(a) * r, Math.sin(a) * r, jit(.10), ring];
 });
 
 let tap = [0, 0, -99], start = performance.now(), line = -1;
@@ -227,7 +255,7 @@ function say(text) {
   }
 }
 
-const SOURCE = "const year = 2027;\nconst wishes = ['здоровье', 'удача', 'любовь'];\nfor (const wish of wishes) send(wish);\nyou.smile();";
+const SOURCE = "const year = 2027; ТЫКНИ\nconst wishes = ['Здоровья', 'Удачи', 'Успехов'];\nfor (const wish of wishes) send(wish);\nyou.smile();";
 
 function frame(now) {
   const t = Math.max(0, (now - start) / 1000), s = Math.min(TOTAL, t);
@@ -251,10 +279,24 @@ function frame(now) {
   LINES.forEach(([from], n) => { if (s >= from) cur = n; });
   if (cur !== line) { line = cur; if (cur < 0) $('words').innerHTML = ''; else say(LINES[cur][1]); }
   if (LINES[cur + 1] && LINES[cur + 1][0] - s < .45) $('words').classList.add('out');
-  $('code').textContent = SOURCE.slice(0, s * 16);
+$('codetext').textContent = SOURCE.slice(0, s * 16);
   $('code').classList.toggle('gone', s > 10);
   $('bar').style.width = s / TOTAL * 100 + '%';
-  if (s >= TOTAL && $('end2').hidden && $('photo').hidden) $('end1').hidden = false;
+if (s >= TOTAL && $('end2').hidden && $('photo').hidden) $('end1').hidden = false;
+
+  // ===== ЗВУК: плавное затухание к 50с =====
+  const a = $('bgm');
+  if (a && a.src) {
+    if (s >= SOUND_FADE_END) {
+      if (!a.paused) a.pause();
+      a.volume = 0;
+    } else {
+      // линейное затухание от SOUND_FADE_START к SOUND_FADE_END
+      const k = Math.min(1, Math.max(0, (s - SOUND_FADE_START) / (SOUND_FADE_END - SOUND_FADE_START)));
+      a.volume = VOLUME * (1 - k);
+    }
+  }
+
   requestAnimationFrame(frame);
 }
 
@@ -269,8 +311,20 @@ $('pic').onerror = () => { $('pic').hidden = true; $('nophoto').hidden = false; 
 $('pic').src = PHOTO;
 if (REPLY) $('thanks').href = REPLY;
 else $('thanks').onclick = () => { window.close(); $('thanks').textContent = 'Можно закрыть'; };
+let audioStarted = false;
+function startAudio() {
+  if (audioStarted) return;
+  const a = $('bgm');
+  if (!a) return;
+  audioStarted = true;
+  a.volume = VOLUME;
+  // синхронизация: если тапнули не с 0-й секунды — стартуем с SOUND_START
+  a.currentTime = SOUND_START;
+  a.play().catch(() => {}); // если браузер всё же заблокирует — молча игнорим
+}
 addEventListener('pointerdown', e => {
   tap = [e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2, performance.now()];
+  startAudio();
 });
 addEventListener('resize', resize);
 resize();
